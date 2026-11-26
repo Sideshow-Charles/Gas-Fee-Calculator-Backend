@@ -15,6 +15,9 @@ async function getFee(chain) {
 async function getPrices() {
     const url = 'https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,ethereum&vs_currencies=usd,ngn'
     const response = await fetch(url)
+    if (!response.ok) {
+        throw new Error (`CoinGecko responded with ${response.status}`)
+    }
     const data = await response.json()
     return data
 }
