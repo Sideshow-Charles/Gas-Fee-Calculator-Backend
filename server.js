@@ -13,10 +13,10 @@ async function getFee(chain) {
 }
 
 async function getPrices() {
-    const url ='https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token&vs_currencies=usd,ngn' 
+    const url ='https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,ethereum&vs_currencies=usd,ngn' 
     const response = await fetch(url)
     const data = await response.json()
-    return data['polygon-ecosystem-token']
+    return data
 }
 const app = express()
 
@@ -26,8 +26,15 @@ app.get('/', (req, res) => {
 
 app.get('/fees', async (req, res) => {
   const polygonFee = await getFee(polygon)
-  const polPrice = await getPrices()
-  res.json({ network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn })
+  const ethereumFee = await getFee(mainnet)
+
+  const prices = await getPrices()
+  const polPrice = prices['polygon-ecosystem-token']
+  const ethPrice = prices.ethereum
+  res.json([
+    { network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn,  },
+    { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn }
+    ])
 })
 
 app.listen(3000, () => {
