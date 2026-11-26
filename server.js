@@ -25,19 +25,23 @@ app.get('/', (req, res) => {
 })
 
 app.get('/fees', async (req, res) => {
+    try {
+        const [polygonFee, ethereumFee, prices] = await Promise.all([
+            getFee(polygon),
+            getFee(mainnet),
+            getPrices(),
+        ])
 
-    const [polygonFee, ethereumFee, prices] = await Promise.all([
-        getFee(polygon),
-        getFee(mainnet),
-        getPrices(),
-    ])
-
-    const polPrice = prices['polygon-ecosystem-token']
-    const ethPrice = prices.ethereum
-    res.json([
-        { network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn, },
-        { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn }
-    ])
+        const polPrice = prices['polygon-ecosystem-token']
+        const ethPrice = prices.ethereum
+        res.json([
+            { network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn, },
+            { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn }
+        ])
+    } catch (error) {
+        console.error(error)
+        res.status(502).json({ error: 'Could not fetch fees. Try again shortly.' })
+    }
 })
 
 app.listen(3000, () => {
