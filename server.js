@@ -12,13 +12,23 @@ async function getFee(chain) {
     return Number(formatEther(feeWei))
 }
 
+let cachedPrices = null
+let cachedAt = 0
+const CACHE_MS = 60_000 // 60 seconds
 async function getPrices() {
+    if (cachedPrices && Date.now() - cachedAt < CACHE_MS) {
+        console.log('cache hit')
+        return cachedPrices
+    }
     const url = 'https://api.coingecko.com/api/v3/simple/price?ids=polygon-ecosystem-token,ethereum&vs_currencies=usd,ngn'
     const response = await fetch(url)
     if (!response.ok) {
-        throw new Error (`CoinGecko responded with ${response.status}`)
+        throw new Error(`CoinGecko responded with ${response.status}`)
     }
     const data = await response.json()
+    cachedPrices = data
+    cachedAt = Date.now()
+    console.log('fetched from CoinGecko')
     return data
 }
 const app = express()
