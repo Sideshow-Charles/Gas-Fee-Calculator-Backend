@@ -1,6 +1,6 @@
 import express from 'express'
 import { createPublicClient, http, formatEther } from 'viem'
-import { polygon, mainnet } from 'viem/chains'
+import { polygon, mainnet, base } from 'viem/chains'
 
 const GAS_USED = 65000n
 
@@ -14,7 +14,7 @@ async function getFee(chain) {
 
 let cachedPrices = null
 let cachedAt = 0
-const CACHE_MS = 60_000 // 60 seconds
+const CACHE_MS = 60_000
 async function getPrices() {
     if (cachedPrices && Date.now() - cachedAt < CACHE_MS) {
         console.log('cache hit')
@@ -39,9 +39,10 @@ app.get('/', (req, res) => {
 
 app.get('/fees', async (req, res) => {
     try {
-        const [polygonFee, ethereumFee, prices] = await Promise.all([
+        const [polygonFee, ethereumFee, baseFee, prices] = await Promise.all([
             getFee(polygon),
             getFee(mainnet),
+            getFee(base),
             getPrices(),
         ])
 
@@ -49,7 +50,10 @@ app.get('/fees', async (req, res) => {
         const ethPrice = prices.ethereum
         res.json([
             { network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn, },
-            { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn }
+            { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn },
+            { network: 'Base', fee: baseFee, token: 'ETH', usd: baseFee * ethPrice.usd, ngn: baseFee * ethPrice.ngn},
+            
+
         ])
     } catch (error) {
         console.error(error)
