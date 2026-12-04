@@ -3,14 +3,18 @@ import express from 'express'
 import { createPublicClient, http, formatEther } from 'viem'
 import { polygon, mainnet, base, arbitrum, optimism } from 'viem/chains'
 
-const GAS_USED = 65000n
+const GAS = {
+    newWallet: 63_066n,
+    existingWallet: 45_528n,
+}
 
-async function getFee(chain) {
+async function getGasPrice(chain) {
     const client = createPublicClient({ chain, transport: http() })
+    return client.getGasPrice()
+}
 
-    const gasPrice = await client.getGasPrice()
-    const feeWei = gasPrice * GAS_USED
-    return Number(formatEther(feeWei))
+function toFee(gasPrice, gasUsed) {
+    return Number(formatEther(gasPrice * gasUsed))
 }
 
 const NETWORKS = [
@@ -40,6 +44,7 @@ async function getPrices() {
     console.log('fetched from CoinGecko')
     return data
 }
+
 const app = express()
 app.use(cors())
 
@@ -49,20 +54,28 @@ app.get('/', (req, res) => {
 
 app.get('/fees', async (req, res) => {
     try {
-        const [prices, ...fees] = await Promise.all([
+        const [prices, ...gasPrices] = await Promise.all([
             getPrices(),
-            ...NETWORKS.map((n) => getFee(n.chain)),
+            ...NETWORKS.map((n) => getGasPrice(n.chain)),
         ])
 
         res.json(
             NETWORKS.map((n, i) => {
                 const price = prices[n.priceId]
+                const feeNew = toFee(gasPrices[i], GAS.newWallet)
+                const feeExisting = toFee(gasPrices[i], GAS.existingWallet)
+
                 return {
                     network: n.name,
-                    fee: fees[i],
                     token: n.token,
-                    usd: fees[i] * price.usd,
-                    ngn: fees[i] * price.ngn,
+                    fee: feeNew,
+                    usd: feeNew * price.usd,
+                    ngn: feeNew * price.ngn,
+                    existing: {
+                        fee: feeExisting,
+                        usd: feeExisting * price.usd,
+                        ngn: feeExisting * price.ngn,
+                    },
                 }
             })
         )
@@ -77,4 +90,5 @@ const PORT = process.env.PORT || 3000
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`)
 })
+
 export default app
