@@ -1,7 +1,7 @@
 import cors from 'cors'
 import express from 'express'
 import { createPublicClient, http, formatEther } from 'viem'
-import { polygon, mainnet, base } from 'viem/chains'
+import { polygon, mainnet, base, arbitrum, optimism } from 'viem/chains'
 
 const GAS_USED = 65000n
 
@@ -12,6 +12,14 @@ async function getFee(chain) {
     const feeWei = gasPrice * GAS_USED
     return Number(formatEther(feeWei))
 }
+
+const NETWORKS = [
+    { name: 'Polygon', chain: polygon, token: 'POL', priceId: 'polygon-ecosystem-token' },
+    { name: 'Ethereum', chain: mainnet, token: 'ETH', priceId: 'ethereum' },
+    { name: 'Base', chain: base, token: 'ETH', priceId: 'ethereum' },
+    { name: 'Arbitrum', chain: arbitrum, token: 'ETH', priceId: 'ethereum' },
+    { name: 'Optimism', chain: optimism, token: 'ETH', priceId: 'ethereum' },
+]
 
 let cachedPrices = null
 let cachedAt = 0
@@ -41,22 +49,23 @@ app.get('/', (req, res) => {
 
 app.get('/fees', async (req, res) => {
     try {
-        const [polygonFee, ethereumFee, baseFee, prices] = await Promise.all([
-            getFee(polygon),
-            getFee(mainnet),
-            getFee(base),
+        const [prices, ...fees] = await Promise.all([
             getPrices(),
+            ...NETWORKS.map((n) => getFee(n.chain)),
         ])
 
-        const polPrice = prices['polygon-ecosystem-token']
-        const ethPrice = prices.ethereum
-        res.json([
-            { network: 'Polygon', fee: polygonFee, token: 'POL', usd: polygonFee * polPrice.usd, ngn: polygonFee * polPrice.ngn, },
-            { network: 'Ethereum', fee: ethereumFee, token: 'ETH', usd: ethereumFee * ethPrice.usd, ngn: ethereumFee * ethPrice.ngn },
-            { network: 'Base', fee: baseFee, token: 'ETH', usd: baseFee * ethPrice.usd, ngn: baseFee * ethPrice.ngn},
-            
-
-        ])
+        res.json(
+            NETWORKS.map((n, i) => {
+                const price = prices[n.priceId]
+                return {
+                    network: n.name,
+                    fee: fees[i],
+                    token: n.token,
+                    usd: fees[i] * price.usd,
+                    ngn: fees[i] * price.ngn,
+                }
+            })
+        )
     } catch (error) {
         console.error(error)
         res.status(502).json({ error: 'Could not fetch fees. Try again shortly.' })
