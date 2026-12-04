@@ -1,3 +1,4 @@
+import cors from 'cors'
 import express from 'express'
 import { createPublicClient, http, formatEther } from 'viem'
 import { polygon, mainnet, base } from 'viem/chains'
@@ -32,6 +33,7 @@ async function getPrices() {
     return data
 }
 const app = express()
+app.use(cors())
 
 app.get('/', (req, res) => {
     res.json({ message: 'hello' })
@@ -61,6 +63,9 @@ app.get('/fees', async (req, res) => {
     }
 })
 
-app.listen(3000, () => {
-    console.log('Server running on http://localhost:3000')
+const PORT = process.env.PORT || 3000
+
+app.listen(PORT, () => {
+    console.log(`Server running on http://localhost:${PORT}`)
 })
+export default app
